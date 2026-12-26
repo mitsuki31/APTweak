@@ -96,6 +96,11 @@ restore() {
     return 0
 }
 
+have_cmd() {
+    command -v "$1" >/dev/null 2>&1 || return 1
+    "$1" "$2" 2>&1 | grep -q "$3"
+}
+
 function print_sysinfo() {
     printf "\n||| ====== [ SYSTEM INFORMATION ] ====== |||\n"
     sleep 0.5
@@ -211,8 +216,16 @@ function install() {
     run settings  put     global  enhanced_processing                   2
     run settings  put     secure  refresh_rate_mode                     2
 
-    run cmd       thermalservice  override-status                       0
-    run cmd       power           set-fixed-performance-mode-enabled    true
+    if have_cmd cmd thermalservice override-status; then
+        run cmd   thermalservice  override-status                       0
+    else
+        printf '[SKIP] cmd thermalservice override-status (Android 11+)\n'
+    fi
+    if have_cmd cmd power set-fixed-performance-mode-enabled; then
+        run cmd   power           set-fixed-performance-mode-enabled    true
+    else
+        printf '[SKIP] cmd power set-fixed-performance-mode-enabled (Android 11+)\n'
+    fi
 
     if confirm "Kill all background apps and force idle? (may lose unsaved app state)"; then
         printf '\n'

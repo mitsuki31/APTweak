@@ -84,3 +84,13 @@ grep -q 'thermalservice reset' "$STUB_LOG" || fail "no thermal reset"
 grep -q 'settings put system peak_refresh_rate old_value' "$STUB_LOG" || fail "no restore"
 
 echo "PASS: task 5"
+
+# old device: cmd power lacks the subcommand -> skip, not crash
+printf '#!/bin/sh\nif [ "$1" = power ]; then echo "usage: power <something-else>"; exit 0; fi\necho ok\n' > "$T/cmd"
+chmod +x "$T/cmd"
+: > "$STUB_LOG"
+sh "$ROOT/core" --install --yes > "$T/out" 2>&1
+[ $? -eq 0 ] || fail "install failed on old device"
+grep -q '\[SKIP\]' "$T/out" || fail "no skip reported"
+
+echo "PASS: task 6"
