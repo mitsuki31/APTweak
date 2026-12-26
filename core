@@ -207,14 +207,22 @@ function install() {
 
     __info__ "Enabling advanced performance tweaks ..." && sleep 1
     run settings  put     system  performance_mode_enable               true
-    run settings  put     system  rakuten_denwa                         false
     run settings  put     global  cached_apps_freezer                   true
     run settings  put     global  adaptive_battery_management_enabled   false
-    run settings  put     global  sem_enhanced_cpu_responsiveness       true
-    # These lines might increase heat and battery drain
-    run settings  put     global  restricted_device_performance         0,0
-    run settings  put     global  enhanced_processing                   2
-    run settings  put     secure  refresh_rate_mode                     2
+    local mfr="$(getprop ro.product.manufacturer)"
+    case "$mfr" in
+        *[Ss]amsung*|*[Rr]akuten*|'')
+            run settings  put     system  rakuten_denwa                         false
+            run settings  put     global  sem_enhanced_cpu_responsiveness       true
+            # These lines might increase heat and battery drain
+            run settings  put     global  restricted_device_performance         0,0
+            run settings  put     global  enhanced_processing                   2
+            run settings  put     secure  refresh_rate_mode                     2
+            ;;
+        *)
+            printf '[SKIP] OEM-specific settings (manufacturer: %s)\n' "$mfr"
+            ;;
+    esac
 
     if have_cmd cmd thermalservice override-status; then
         run cmd   thermalservice  override-status                       0
@@ -283,6 +291,25 @@ function fix() {
     __info__ "If the issues still persist, uninstall is the best way\n"
 }
 
+usage() {
+    cat <<'EOF'
+Usage: sh core <action> [options]
+
+Actions:
+  -i, --install, install        Apply performance tweaks
+  -u, --uninstall, uninstall    Restore original values
+  -f, --fix, fix                Revert individual tweaks
+  --status                      Show current tweak state
+  -h, --help                    Show this help
+
+Options:
+  --yes                         Skip confirmation prompts
+  --dry-run                     Print commands without executing them
+  --preset mild|balanced|aggressive
+                                Tweak profile (default: balanced)
+EOF
+}
+
 function main() {
     printf '\n'
     echo   "  >_ APTweak Module v0.1.0"
@@ -299,6 +326,7 @@ function main() {
             -u|uninstall|--uninstall) func='uninstall'      ;;
             -f|fix|--fix)             func='fix'            ;;
             --yes)                    ASSUME_YES=1          ;;
+            -h|--help)                usage; exit 0         ;;
             # Exit the program if the given argument is empty or unknown
             *)
                 printf "\n[ERROR] Unknown argument: '$1'\n"

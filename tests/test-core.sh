@@ -94,3 +94,20 @@ sh "$ROOT/core" --install --yes > "$T/out" 2>&1
 grep -q '\[SKIP\]' "$T/out" || fail "no skip reported"
 
 echo "PASS: task 6"
+
+# help flag
+sh "$ROOT/core" --help > "$T/out" 2>&1 || fail "--help exited $?"
+grep -qi 'usage' "$T/out" || fail "no usage text"
+
+# extra args rejected
+sh "$ROOT/core" --install extra > "$T/out" 2>&1
+[ $? -eq 1 ] || fail "extra args accepted"
+
+# OEM gating: Samsung -> sem key applied
+printf '#!/bin/sh\n[ "$1" = ro.product.manufacturer ] && echo Samsung || echo ""\n' > "$T/getprop"
+chmod +x "$T/getprop"
+: > "$STUB_LOG"
+sh "$ROOT/core" --install --yes > "$T/out" 2>&1 || fail "install exited $?"
+grep -q 'sem_enhanced_cpu_responsiveness' "$STUB_LOG" || fail "Samsung key skipped"
+
+echo "PASS: task 7"
