@@ -49,10 +49,10 @@ function print_sysinfo() {
         "$(getprop ro.product.model)"
     sleep 0.5
     printf "  [-] Build Fingerprint :  %s\n" \
-        "$(getprop ro.product.build.fingerprint || 'Unknown')"
+        "$(getprop ro.product.build.fingerprint 'Unknown')"
     sleep 0.5
     printf "  [-] Software Version  :  %s\n" \
-        "$(getprop ro.build.software.version)"
+        "$(getprop ro.build.software.version 'Unknown')"
     sleep 0.5
     printf "  [-] Android Version   :  %s\n" \
         "$(getprop ro.build.version.release)"
@@ -61,7 +61,7 @@ function print_sysinfo() {
         "$(uname -r)"
     sleep 0.5
     printf "  [-] Device Rooted     :  "
-    [ "$(getprop persist.sys.is_root)" == '1' ] \
+    [ "$(getprop persist.sys.is_root)" = '1' ] \
         && echo 'true' || echo 'false'
     sleep 0.45
     printf '\n'

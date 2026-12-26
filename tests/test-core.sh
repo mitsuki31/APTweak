@@ -45,3 +45,18 @@ grep -q 'am kill-all' "$STUB_LOG" || fail "kill-all missing with --yes"
 grep -q 'deviceidle force-idle' "$STUB_LOG" || fail "force-idle missing with --yes"
 
 echo "PASS: task 2"
+
+# getprop stub honors native fallback (2nd arg) like real getprop
+printf '#!/bin/sh\ncase "$1" in\n ro.product.model) echo "Test Model 15" ;;\n ro.product.build.fingerprint) echo "${2:-}" ;;\n *) echo "${2:-}" ;;\nesac\n' > "$T/getprop"
+chmod +x "$T/getprop"
+sh "$ROOT/core" --install --yes > "$T/out" 2>&1 || fail "install exited $?"
+grep -q 'Build Fingerprint :  Unknown' "$T/out" || fail "no Unknown fallback"
+grep -q 'Device Model      :  Test Model 15' "$T/out" || fail "model with space lost"
+
+# root check: POSIX =, value 1 -> true
+printf '#!/bin/sh\n[ "$1" = "persist.sys.is_root" ] && echo 1 || echo "${2:-}"\n' > "$T/getprop"
+chmod +x "$T/getprop"
+sh "$ROOT/core" --install --yes > "$T/out" 2>&1 || fail "install exited $?"
+grep -q 'Device Rooted     :  true' "$T/out" || fail "root check broken"
+
+echo "PASS: task 3"
