@@ -23,6 +23,17 @@
 
 function __info__() { printf "[INFO] $@\n" ; }
 
+FAILURES=0
+ERR_FILE="${ERR_FILE:-${TMPDIR:-/data/local/tmp}/aptweak.err}"
+run() {
+    printf '[CMD] %s\n' "$*"
+    if ! "$@" 2>"$ERR_FILE"; then
+        printf '[FAIL] %s: %s\n' "$*" "$(cat "$ERR_FILE")"
+        FAILURES=$((FAILURES + 1))
+    fi
+    rm -f "$ERR_FILE"
+}
+
 function print_sysinfo() {
     printf "\n||| ====== [ SYSTEM INFORMATION ] ====== |||\n"
     sleep 0.5
@@ -51,21 +62,21 @@ function print_sysinfo() {
 function install() {
     __info__ "Setting up smooth graphic renderer ..." && sleep 1
     # Set the renderer to 'skiagl' for better and smooth performance
-    setprop   debug.hwui.renderer                       skiagl
-    setprop   debug.renderengine.backend                skiaglthreaded
+    run setprop   debug.hwui.renderer                       skiagl
+    run setprop   debug.renderengine.backend                skiaglthreaded
     # Improve GPU efficiency but increase VRAM consumption
-    setprop   renderthread.skia.reduceopstasksplitting  true
+    run setprop   renderthread.skia.reduceopstasksplitting  true
 
     __info__ "Setting up anti-aliasing ..." && sleep 1
     # Anti-aliasing settings
-    setprop   debug.egl.hw                        true
-    setprop   debug.egl.force_msaa                true
-    setprop   debug.egl.swapinterval              1
+    run setprop   debug.egl.hw                        true
+    run setprop   debug.egl.force_msaa                true
+    run setprop   debug.egl.swapinterval              1
 
     __info__ "Setting up V-Sync rendering ..." && sleep 1
     # V-Sync settings
     # V-Sync is recommended to prevent screen tearing and stuttering
-    setprop   debug.cpurend.vsync                 true
+    run setprop   debug.cpurend.vsync                 true
 
     __info__ "Tuning up CPU performance ..." && sleep 2
     # * This line is a non-existent property within Android code.
@@ -75,75 +86,75 @@ function install() {
 
     # FPS divisor to lower the FPS
     # Set to 1 to use full FPS, and 2 for half the full FPS.
-    setprop   debug.hwui.fps_divisor              1
-    setprop   debug.hwui.use_hint_manager         true
-    setprop   debug.hwui.skip_empty_damage        true
-    setprop   debug.hwui.use_partial_updates      true
-    setprop   debug.hwui.filter_test_overhead     true
+    run setprop   debug.hwui.fps_divisor              1
+    run setprop   debug.hwui.use_hint_manager         true
+    run setprop   debug.hwui.skip_empty_damage        true
+    run setprop   debug.hwui.use_partial_updates      true
+    run setprop   debug.hwui.filter_test_overhead     true
     # Use H/W composition
-    setprop   debug.sf.hw                         true
-    setprop   debug.sf.disable_backpressure       true
-    setprop   debug.sf.latch_unsignaled           1
-    setprop   debug.sf.enable_hwc_vds             true
+    run setprop   debug.sf.hw                         true
+    run setprop   debug.sf.disable_backpressure       true
+    run setprop   debug.sf.latch_unsignaled           1
+    run setprop   debug.sf.enable_hwc_vds             true
 
     __info__ "Configuring GPU rendering ..." && sleep 1
     # GPU rendering settings
-    setprop   debug.composition.type              gpu
+    run setprop   debug.composition.type              gpu
     # Force enable the GPU vsync
-    setprop   debug.hwc.force_gpu_vsync           true
+    run setprop   debug.hwc.force_gpu_vsync           true
     # Force all 2D graphics rendering to be done by GPU itself
-    setprop   debug.hwui.force_gpu_for_2d         true
-    setprop   debug.gralloc.gfx_ubwc_disable      false
+    run setprop   debug.hwui.force_gpu_for_2d         true
+    run setprop   debug.gralloc.gfx_ubwc_disable      false
     # Enable UBWC for framebuffer
-    setprop   debug.gralloc.enable_fb_ubwc        true
+    run setprop   debug.gralloc.enable_fb_ubwc        true
 
     __info__ "Configuring FPS offset limit ..." && sleep 1
-    setprop   debug.sf.early_phase_offset_ns                500000
-    setprop   debug.sf.early_app_phase_offset_ns            500000
-    setprop   debug.sf.early_gl_phase_offset_ns             3000000
-    setprop   debug.sf.early_gl_app_phase_offset_ns         15000000
-    setprop   debug.sf.high_fps_early_phase_offset_ns       6100000
-    setprop   debug.sf.high_fps_late_sf_phase_offset_ns     8000000
-    setprop   debug.sf.high_fps_early_gl_phase_offset_ns    9000000
-    setprop   debug.sf.high_fps_late_app_phase_offset_ns    1000000
-    setprop   debug.sf.high_fps_late_sf_phase_offset_ns     8000000
-    setprop   debug.sf.high_fps_early_gl_phase_offset_ns    9000000
-    setprop   debug.sf.phase_offset_threshold_for_next_vsync_ns     6100000
-    setprop   debug.sf.early.app.duration                   20000000
-    setprop   debug.sf.early.sf.duration                    27600000
-    setprop   debug.sf.earlyGl.app.duration                 20000000
-    setprop   debug.sf.earlyGl.sf.duration                  27600000
-    setprop   debug.sf.hwc.min.duration                     23000000
-    setprop   debug.sf.late.app.duration                    20000000
-    setprop   debug.sf.late.sf.duration                     27600000
+    run setprop   debug.sf.early_phase_offset_ns                500000
+    run setprop   debug.sf.early_app_phase_offset_ns            500000
+    run setprop   debug.sf.early_gl_phase_offset_ns             3000000
+    run setprop   debug.sf.early_gl_app_phase_offset_ns         15000000
+    run setprop   debug.sf.high_fps_early_phase_offset_ns       6100000
+    run setprop   debug.sf.high_fps_late_sf_phase_offset_ns     8000000
+    run setprop   debug.sf.high_fps_early_gl_phase_offset_ns    9000000
+    run setprop   debug.sf.high_fps_late_app_phase_offset_ns    1000000
+    run setprop   debug.sf.high_fps_late_sf_phase_offset_ns     8000000
+    run setprop   debug.sf.high_fps_early_gl_phase_offset_ns    9000000
+    run setprop   debug.sf.phase_offset_threshold_for_next_vsync_ns     6100000
+    run setprop   debug.sf.early.app.duration                   20000000
+    run setprop   debug.sf.early.sf.duration                    27600000
+    run setprop   debug.sf.earlyGl.app.duration                 20000000
+    run setprop   debug.sf.earlyGl.sf.duration                  27600000
+    run setprop   debug.sf.hwc.min.duration                     23000000
+    run setprop   debug.sf.late.app.duration                    20000000
+    run setprop   debug.sf.late.sf.duration                     27600000
     # Set minimum refresh rate
-    setprop   debug.refresh_rate.min_fps                    60
+    run setprop   debug.refresh_rate.min_fps                    60
 
     # Refresh rate settings
-    settings  delete  system  thermal_limit_refresh_rate
-    settings  put     system  peak_refresh_rate             120
-    settings  put     system  min_refresh_rate              60
-    settings  put     system  user_refresh_rate             120
+    run settings  delete  system  thermal_limit_refresh_rate
+    run settings  put     system  peak_refresh_rate             120
+    run settings  put     system  min_refresh_rate              60
+    run settings  put     system  user_refresh_rate             120
 
     __info__ "Enabling advanced performance tweaks ..." && sleep 1
-    settings  put     system  performance_mode_enable               true
-    settings  put     system  rakuten_denwa                         false
-    settings  put     global  cached_apps_freezer                   true
-    settings  put     global  adaptive_battery_management_enabled   false
-    settings  put     global  sem_enhanced_cpu_responsiveness       true
+    run settings  put     system  performance_mode_enable               true
+    run settings  put     system  rakuten_denwa                         false
+    run settings  put     global  cached_apps_freezer                   true
+    run settings  put     global  adaptive_battery_management_enabled   false
+    run settings  put     global  sem_enhanced_cpu_responsiveness       true
     # These lines might increase heat and battery drain
-    settings  put     global  restricted_device_performance         0,0
-    settings  put     global  enhanced_processing                   2
-    settings  put     secure  refresh_rate_mode                     2
+    run settings  put     global  restricted_device_performance         0,0
+    run settings  put     global  enhanced_processing                   2
+    run settings  put     secure  refresh_rate_mode                     2
 
-    cmd       thermalservice  override-status                       0
-    cmd       power           set-fixed-performance-mode-enabled    true
+    run cmd       thermalservice  override-status                       0
+    run cmd       power           set-fixed-performance-mode-enabled    true
 
-    dumpsys   deviceidle      force-idle
+    run dumpsys   deviceidle      force-idle
 
     printf '\n'
     __info__ "Terminating all background processes ..." && sleep 0.5
-    am kill-all
+    run am kill-all
 
     printf '\n'
     __info__ "All completed\n"
@@ -152,21 +163,21 @@ function install() {
 
 function uninstall() {
     __info__ "Uninstalling existing configuration ..." && sleep 2
-    settings  delete  system  peak_refresh_rate
-    settings  delete  system  min_refresh_rate
-    settings  delete  system  user_refresh_rate
+    run settings  delete  system  peak_refresh_rate
+    run settings  delete  system  min_refresh_rate
+    run settings  delete  system  user_refresh_rate
 
-    settings  put     system  rakuten_denwa                         true
-    settings  put     global  cached_apps_freezer                   false
-    settings  put     global  adaptive_battery_management_enabled   true
-    settings  put     global  sem_enhanced_cpu_responsiveness       false
-    settings  put     global  restricted_device_performance         1,1
-    settings  put     system  performance_mode_enable               false
-    settings  put     global  enhanced_processing                   1
-    settings  put     secure  refresh_rate_mode                     1
+    run settings  put     system  rakuten_denwa                         true
+    run settings  put     global  cached_apps_freezer                   false
+    run settings  put     global  adaptive_battery_management_enabled   true
+    run settings  put     global  sem_enhanced_cpu_responsiveness       false
+    run settings  put     global  restricted_device_performance         1,1
+    run settings  put     system  performance_mode_enable               false
+    run settings  put     global  enhanced_processing                   1
+    run settings  put     secure  refresh_rate_mode                     1
 
-    cmd       thermalservice  override-status                       1
-    cmd       power           set-fixed-performance-mode-enabled    false
+    run cmd       thermalservice  override-status                       1
+    run cmd       power           set-fixed-performance-mode-enabled    false
 
     printf '\n'
     __info__ "All completed\n"
@@ -176,16 +187,16 @@ function uninstall() {
 
 function fix() {
     __info__ "Fixing several configurations ..." && sleep 2
-    setprop   debug.sf.hw                           false
-    setprop   debug.egl.hw                          false
-    setprop   debug.egl.force_msaa                  false
-    setprop   debug.composition.type                dyn  # Dynamic
-    setprop   debug.hwui.force_gpu_for_2d           false
-    setprop   debug.sf.enable_hwc_vds               false
-    setprop   debug.gralloc.enable_fb_ubwc          false
+    run setprop   debug.sf.hw                           false
+    run setprop   debug.egl.hw                          false
+    run setprop   debug.egl.force_msaa                  false
+    run setprop   debug.composition.type                dyn  # Dynamic
+    run setprop   debug.hwui.force_gpu_for_2d           false
+    run setprop   debug.sf.enable_hwc_vds               false
+    run setprop   debug.gralloc.enable_fb_ubwc          false
 
-    settings  put     secure  refresh_rate_mode                     1
-    settings  put     global  sem_enhanced_cpu_responsiveness       false
+    run settings  put     secure  refresh_rate_mode                     1
+    run settings  put     global  sem_enhanced_cpu_responsiveness       false
 
     printf '\n'
     __info__ "All completed\n"
@@ -221,6 +232,8 @@ function main() {
     print_sysinfo
     $func
     unset func
+    [ "$FAILURES" -eq 0 ] || exit 1
+    exit 0
 }
 
 main "$@"
