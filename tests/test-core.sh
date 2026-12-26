@@ -127,6 +127,7 @@ echo "PASS: task 7"
 sh "$ROOT/core" --install --yes --dry-run < /dev/null > "$T/out" 2>&1 || fail "dry-run exited $?"
 grep -Eq '^(setprop|settings|cmd|am|dumpsys) ' "$STUB_LOG" && fail "dry-run executed commands"
 grep -q '\[CMD\] setprop debug.hwui.renderer skiagl' "$T/out" || fail "no printed commands"
+grep -Fq 'completed\n' "$T/out" && fail "literal backslash-n in info output"
 
 # status: table with current/expected
 sh "$ROOT/core" --status < /dev/null > "$T/out" 2>&1 || fail "--status exited $?"

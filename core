@@ -21,7 +21,7 @@
 #
 # Copyright (c) 2024 Ryuu Mitsuki. All rights reserved.
 
-__info__() { printf '[INFO] %s\n' "$*" ; }
+__info__() { printf '[INFO] %b\n' "$*" ; }
 
 FAILURES=0
 ASSUME_YES=0
