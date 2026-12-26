@@ -24,6 +24,7 @@
 function __info__() { printf "[INFO] $@\n" ; }
 
 FAILURES=0
+ASSUME_YES=0
 ERR_FILE="${ERR_FILE:-${TMPDIR:-/data/local/tmp}/aptweak.err}"
 run() {
     printf '[CMD] %s\n' "$*"
@@ -32,6 +33,13 @@ run() {
         FAILURES=$((FAILURES + 1))
     fi
     rm -f "$ERR_FILE"
+}
+
+confirm() {
+    [ "$ASSUME_YES" = 1 ] && return 0
+    printf '[?] %s [y/N] ' "$1"
+    read -r ans
+    case "$ans" in [yY]*) return 0 ;; *) return 1 ;; esac
 }
 
 function print_sysinfo() {
@@ -150,11 +158,12 @@ function install() {
     run cmd       thermalservice  override-status                       0
     run cmd       power           set-fixed-performance-mode-enabled    true
 
-    run dumpsys   deviceidle      force-idle
-
-    printf '\n'
-    __info__ "Terminating all background processes ..." && sleep 0.5
-    run am kill-all
+    if confirm "Kill all background apps and force idle? (may lose unsaved app state)"; then
+        printf '\n'
+        run dumpsys   deviceidle      force-idle
+        __info__ "Terminating all background processes ..." && sleep 0.5
+        run am kill-all
+    fi
 
     printf '\n'
     __info__ "All completed\n"
@@ -213,20 +222,25 @@ function main() {
     echo   " -------------------------------------"
 
     local func=':'  # Default to `:` (i.e., does nothing)
-    case "$1" in
-        -i|install|--install)     func='install'        ;;
-        -u|uninstall|--uninstall) func='uninstall'      ;;
-        -f|fix|--fix)             func='fix'            ;;
-        # Exit the program if the given argument is empty or unknown
-        *)
-            printf "\n[ERROR] Unknown argument: '$1'\n"
-            echo   " Expected arguments:"
-            echo   "         [-i|-u|-f]"
-            echo   "         [--install|--uninstall|--fix]"
-            echo   "         [install|uninstall|fix]"
-            printf '\n' && exit 1
-        ;;
-    esac
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -i|install|--install)     func='install'        ;;
+            -u|uninstall|--uninstall) func='uninstall'      ;;
+            -f|fix|--fix)             func='fix'            ;;
+            --yes)                    ASSUME_YES=1          ;;
+            # Exit the program if the given argument is empty or unknown
+            *)
+                printf "\n[ERROR] Unknown argument: '$1'\n"
+                echo   " Expected arguments:"
+                echo   "         [-i|-u|-f]"
+                echo   "         [--install|--uninstall|--fix]"
+                echo   "         [install|uninstall|fix]"
+                echo   "         [--yes]"
+                printf '\n' && exit 1
+            ;;
+        esac
+        shift
+    done
 
     # Print the system information of current device
     print_sysinfo

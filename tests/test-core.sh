@@ -27,3 +27,21 @@ sh "$ROOT/core" --install > "$T/out" 2>&1
 grep -q '\[FAIL\] setprop' "$T/out" || fail "no [FAIL] line"
 
 echo "PASS: task 1"
+
+# task 2: restore working setprop stub (task 1 replaced it with a failing one)
+printf '#!/bin/sh\necho "setprop $*" >> "$STUB_LOG"\n' > "$T/setprop"
+chmod +x "$T/setprop"
+
+# destructive ops gated: no --yes, no stdin -> not executed
+: > "$STUB_LOG"
+sh "$ROOT/core" --install < /dev/null > "$T/out" 2>&1 || fail "install exited $?"
+grep -q 'am kill-all' "$STUB_LOG" && fail "kill-all ran without confirmation"
+grep -q 'deviceidle force-idle' "$STUB_LOG" && fail "force-idle ran without confirmation"
+
+# --yes: destructive ops execute
+: > "$STUB_LOG"
+sh "$ROOT/core" --install --yes > "$T/out" 2>&1 || fail "install --yes exited $?"
+grep -q 'am kill-all' "$STUB_LOG" || fail "kill-all missing with --yes"
+grep -q 'deviceidle force-idle' "$STUB_LOG" || fail "force-idle missing with --yes"
+
+echo "PASS: task 2"
