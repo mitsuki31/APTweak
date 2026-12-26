@@ -26,6 +26,7 @@ function __info__() { printf "[INFO] $@\n" ; }
 FAILURES=0
 ASSUME_YES=0
 DRY_RUN=0
+PRESET=balanced
 ERR_FILE="${ERR_FILE:-${TMPDIR:-/data/local/tmp}/aptweak.err}"
 LOG_FILE="${LOG_FILE:-}"
 log() {
@@ -135,8 +136,7 @@ function print_sysinfo() {
     printf '\n'
 }
 
-function install() {
-    [ "$DRY_RUN" = 1 ] || snapshot
+function install_props() {
     __info__ "Setting up smooth graphic renderer ..." && sleep 1
     # Set the renderer to 'skiagl' for better and smooth performance
     run setprop   debug.hwui.renderer                       skiagl
@@ -207,7 +207,9 @@ function install() {
     run setprop   debug.sf.late.sf.duration                     27600000
     # Set minimum refresh rate
     run setprop   debug.refresh_rate.min_fps                    60
+}
 
+function install_settings() {
     # Refresh rate settings
     run settings  delete  system  thermal_limit_refresh_rate
     run settings  put     system  peak_refresh_rate             120
@@ -232,7 +234,9 @@ function install() {
             printf '[SKIP] OEM-specific settings (manufacturer: %s)\n' "$mfr"
             ;;
     esac
+}
 
+function install_services() {
     if have_cmd cmd thermalservice override-status; then
         run cmd   thermalservice  override-status                       0
     else
@@ -243,13 +247,33 @@ function install() {
     else
         printf '[SKIP] cmd power set-fixed-performance-mode-enabled (Android 11+)\n'
     fi
+}
 
+function install_destructive() {
     if confirm "Kill all background apps and force idle? (may lose unsaved app state)"; then
         printf '\n'
         run dumpsys   deviceidle      force-idle
         __info__ "Terminating all background processes ..." && sleep 0.5
         run am kill-all
     fi
+}
+
+function install() {
+    [ "$DRY_RUN" = 1 ] || snapshot
+    install_props
+    install_settings
+    case "$PRESET" in
+        mild) ;;
+        aggressive)
+            ASSUME_YES=1
+            install_services
+            install_destructive
+            ;;
+        *)
+            install_services
+            install_destructive
+            ;;
+    esac
 
     printf '\n'
     __info__ "All completed\n"
@@ -407,6 +431,14 @@ function main() {
             -f|fix|--fix)             func='fix'            ;;
             --yes)                    ASSUME_YES=1          ;;
             --dry-run)                DRY_RUN=1             ;;
+            --preset)
+                PRESET="$2"
+                case "$PRESET" in
+                    mild|balanced|aggressive) ;;
+                    *) printf "\n[ERROR] Unknown preset: '%s'\n" "$PRESET"; exit 1 ;;
+                esac
+                shift
+                ;;
             --status)                 status; exit 0        ;;
             -h|--help)                usage; exit 0         ;;
             # Exit the program if the given argument is empty or unknown

@@ -124,3 +124,15 @@ grep -q 'debug.hwui.renderer' "$T/out" || fail "status missing property"
 grep -q 'peak_refresh_rate' "$T/out" || fail "status missing setting"
 
 echo "PASS: task 8"
+
+# mild: no cmd thermalservice/power calls
+: > "$STUB_LOG"
+sh "$ROOT/core" --install --yes --preset mild > "$T/out" 2>&1 || fail "mild exited $?"
+grep -q 'cmd thermalservice' "$STUB_LOG" && fail "mild ran thermal command"
+grep -q 'setprop debug.hwui.renderer skiagl' "$STUB_LOG" || fail "mild skipped properties"
+
+# unknown preset rejected
+sh "$ROOT/core" --install --preset turbo > "$T/out" 2>&1
+[ $? -eq 1 ] || fail "unknown preset accepted"
+
+echo "PASS: task 9"
