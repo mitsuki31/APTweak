@@ -60,3 +60,13 @@ sh "$ROOT/core" --install --yes > "$T/out" 2>&1 || fail "install exited $?"
 grep -q 'Device Rooted     :  true' "$T/out" || fail "root check broken"
 
 echo "PASS: task 3"
+
+: > "$STUB_LOG"
+sh "$ROOT/core" --install --yes > "$T/out" 2>&1 || fail "install exited $?"
+# no duplicate setprop of same key
+dupes=$(grep -o 'setprop [A-Za-z_.]*' "$STUB_LOG" | sort | uniq -d)
+[ -z "$dupes" ] || fail "duplicate setprop: $dupes"
+# fps_divisor set to non-default
+grep -q 'setprop debug.hwui.fps_divisor 2' "$STUB_LOG" || fail "fps_divisor not 2"
+
+echo "PASS: task 4"

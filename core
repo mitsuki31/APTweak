@@ -77,6 +77,7 @@ function install() {
 
     __info__ "Setting up anti-aliasing ..." && sleep 1
     # Anti-aliasing settings
+    # legacy: pre-HWC2 EGL property, ignored on modern Android
     run setprop   debug.egl.hw                        true
     run setprop   debug.egl.force_msaa                true
     run setprop   debug.egl.swapinterval              1
@@ -94,12 +95,13 @@ function install() {
 
     # FPS divisor to lower the FPS
     # Set to 1 to use full FPS, and 2 for half the full FPS.
-    run setprop   debug.hwui.fps_divisor              1
+    run setprop   debug.hwui.fps_divisor              2
     run setprop   debug.hwui.use_hint_manager         true
     run setprop   debug.hwui.skip_empty_damage        true
     run setprop   debug.hwui.use_partial_updates      true
     run setprop   debug.hwui.filter_test_overhead     true
     # Use H/W composition
+    # legacy: pre-HWC2 SurfaceFlinger property, ignored on modern Android
     run setprop   debug.sf.hw                         true
     run setprop   debug.sf.disable_backpressure       true
     run setprop   debug.sf.latch_unsignaled           1
@@ -107,6 +109,7 @@ function install() {
 
     __info__ "Configuring GPU rendering ..." && sleep 1
     # GPU rendering settings
+    # legacy: pre-HWC2 composition-type property, ignored on modern Android
     run setprop   debug.composition.type              gpu
     # Force enable the GPU vsync
     run setprop   debug.hwc.force_gpu_vsync           true
@@ -125,8 +128,6 @@ function install() {
     run setprop   debug.sf.high_fps_late_sf_phase_offset_ns     8000000
     run setprop   debug.sf.high_fps_early_gl_phase_offset_ns    9000000
     run setprop   debug.sf.high_fps_late_app_phase_offset_ns    1000000
-    run setprop   debug.sf.high_fps_late_sf_phase_offset_ns     8000000
-    run setprop   debug.sf.high_fps_early_gl_phase_offset_ns    9000000
     run setprop   debug.sf.phase_offset_threshold_for_next_vsync_ns     6100000
     run setprop   debug.sf.early.app.duration                   20000000
     run setprop   debug.sf.early.sf.duration                    27600000
