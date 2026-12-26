@@ -21,7 +21,7 @@
 #
 # Copyright (c) 2024 Ryuu Mitsuki. All rights reserved.
 
-function __info__() { printf "[INFO] $@\n" ; }
+__info__() { printf '[INFO] %s\n' "$*" ; }
 
 FAILURES=0
 ASSUME_YES=0
@@ -37,7 +37,7 @@ run() {
     printf '[CMD] %s\n' "$*"
     log '[CMD] %s\n' "$*"
     [ "$DRY_RUN" = 1 ] && return 0
-    if ! "$@" 2>"$ERR_FILE"; then
+    if ! "$@" 2>"$ERR_FILE" || [ -s "$ERR_FILE" ]; then
         printf '[FAIL] %s: %s\n' "$*" "$(cat "$ERR_FILE")"
         log '[FAIL] %s: %s\n' "$*" "$(cat "$ERR_FILE")"
         FAILURES=$((FAILURES + 1))
@@ -46,7 +46,7 @@ run() {
 }
 
 confirm() {
-    [ "$ASSUME_YES" = 1 ] && return 0
+    if [ "$ASSUME_YES" = 1 ] || [ "$DRY_RUN" = 1 ]; then return 0; fi
     printf '[?] %s [y/N] ' "$1"
     read -r ans
     case "$ans" in [yY]*) return 0 ;; *) return 1 ;; esac
@@ -75,6 +75,7 @@ global:sem_enhanced_cpu_responsiveness global:restricted_device_performance
 global:enhanced_processing secure:refresh_rate_mode"
 
 snapshot() {
+    [ -s "$BACKUP_FILE" ] && return 0
     if ! { true > "$BACKUP_FILE"; } 2>/dev/null; then
         printf '[WARN] cannot write %s; skipping snapshot\n' "$BACKUP_FILE"
         return 0
@@ -92,7 +93,7 @@ restore() {
     while IFS='|' read -r kind name val; do
         case "$kind" in
             prop)
-                [ -n "$val" ] && run setprop "$name" "$val"
+                run setprop "$name" "$val"
                 ;;
             setting)
                 if [ -z "$val" ] || [ "$val" = null ]; then
@@ -111,7 +112,7 @@ have_cmd() {
     "$1" "$2" 2>&1 | grep -q "$3"
 }
 
-function print_sysinfo() {
+print_sysinfo() {
     printf "\n||| ====== [ SYSTEM INFORMATION ] ====== |||\n"
     sleep 0.5
     printf "  [-] Device Model      :  %s\n" \
@@ -136,7 +137,7 @@ function print_sysinfo() {
     printf '\n'
 }
 
-function install_props() {
+install_props() {
     __info__ "Setting up smooth graphic renderer ..." && sleep 1
     # Set the renderer to 'skiagl' for better and smooth performance
     run setprop   debug.hwui.renderer                       skiagl
@@ -209,7 +210,7 @@ function install_props() {
     run setprop   debug.refresh_rate.min_fps                    60
 }
 
-function install_settings() {
+install_settings() {
     # Refresh rate settings
     run settings  delete  system  thermal_limit_refresh_rate
     run settings  put     system  peak_refresh_rate             120
@@ -236,20 +237,20 @@ function install_settings() {
     esac
 }
 
-function install_services() {
-    if have_cmd cmd thermalservice override-status; then
+install_services() {
+    if [ "$DRY_RUN" = 1 ] || have_cmd cmd thermalservice override-status; then
         run cmd   thermalservice  override-status                       0
     else
         printf '[SKIP] cmd thermalservice override-status (Android 11+)\n'
     fi
-    if have_cmd cmd power set-fixed-performance-mode-enabled; then
+    if [ "$DRY_RUN" = 1 ] || have_cmd cmd power set-fixed-performance-mode-enabled; then
         run cmd   power           set-fixed-performance-mode-enabled    true
     else
         printf '[SKIP] cmd power set-fixed-performance-mode-enabled (Android 11+)\n'
     fi
 }
 
-function install_destructive() {
+install_destructive() {
     if confirm "Kill all background apps and force idle? (may lose unsaved app state)"; then
         printf '\n'
         run dumpsys   deviceidle      force-idle
@@ -258,7 +259,7 @@ function install_destructive() {
     fi
 }
 
-function install() {
+install() {
     [ "$DRY_RUN" = 1 ] || snapshot
     install_props
     install_settings
@@ -280,7 +281,7 @@ function install() {
     __info__ "Do not reboot your device!\n"
 }
 
-function uninstall() {
+uninstall() {
     __info__ "Uninstalling existing configuration ..." && sleep 2
     if ! restore; then
         run settings  delete  system  peak_refresh_rate
@@ -306,7 +307,7 @@ function uninstall() {
     __info__ "Please reboot your device manually!\n"
 }
 
-function fix() {
+fix() {
     __info__ "Fixing several configurations ..." && sleep 2
     run setprop   debug.sf.hw                           false
     run setprop   debug.egl.hw                          false
@@ -366,23 +367,33 @@ setting|system:peak_refresh_rate|120
 setting|system:min_refresh_rate|60
 setting|system:user_refresh_rate|120
 setting|system:performance_mode_enable|true
-setting|system:rakuten_denwa|false
+oem|system:rakuten_denwa|false
 setting|global:cached_apps_freezer|true
 setting|global:adaptive_battery_management_enabled|false
-setting|global:sem_enhanced_cpu_responsiveness|true
-setting|global:restricted_device_performance|0,0
-setting|global:enhanced_processing|2
-setting|secure:refresh_rate_mode|2"
+oem|global:sem_enhanced_cpu_responsiveness|true
+oem|global:restricted_device_performance|0,0
+oem|global:enhanced_processing|2
+oem|secure:refresh_rate_mode|2"
 
 status() {
+    local mfr="$(getprop ro.product.manufacturer)"
     printf '%-46s %-22s %-22s %s\n' NAME CURRENT EXPECTED MATCH
     while IFS='|' read -r kind name expected; do
         [ -n "$kind" ] || continue
-        if [ "$kind" = prop ]; then
-            cur="$(getprop "$name")"
-        else
-            cur="$(settings get "${name%%:*}" "${name#*:}")"
-        fi
+        case "$kind" in
+            prop) cur="$(getprop "$name")" ;;
+            setting)
+                cur="$(settings get "${name%%:*}" "${name#*:}")"
+                ;;
+            oem)
+                case "$mfr" in
+                    *[Ss]amsung*|*[Rr]akuten*|'')
+                        cur="$(settings get "${name%%:*}" "${name#*:}")"
+                        ;;
+                    *) continue ;;
+                esac
+                ;;
+        esac
         if [ "$cur" = "$expected" ]; then m=yes; else m=no; fi
         printf '%-46s %-22s %-22s %s\n' "$name" "$cur" "$expected" "$m"
     done <<EOF
@@ -409,7 +420,7 @@ Options:
 EOF
 }
 
-function main() {
+main() {
     printf '\n'
     echo   "  >_ APTweak Module v0.1.0"
     echo   " -------------------------------------"
@@ -419,11 +430,6 @@ function main() {
     echo   " -------------------------------------"
 
     local func=':'  # Default to `:` (i.e., does nothing)
-    LOG_FILE="${LOG_FILE:-/data/local/tmp/aptweak.log}"
-    if ! { true >> "$LOG_FILE"; } 2>/dev/null; then
-        LOG_FILE="${TMPDIR:-/tmp}/aptweak.log"
-        { true >> "$LOG_FILE"; } 2>/dev/null || LOG_FILE=
-    fi
     while [ $# -gt 0 ]; do
         case "$1" in
             -i|install|--install)     func='install'        ;;
@@ -445,15 +451,33 @@ function main() {
             *)
                 printf "\n[ERROR] Unknown argument: '$1'\n"
                 echo   " Expected arguments:"
-                echo   "         [-i|-u|-f]"
-                echo   "         [--install|--uninstall|--fix]"
-                echo   "         [install|uninstall|fix]"
-                echo   "         [--yes]"
-                printf '\n' && exit 1
+                echo   "         [-i|-u|-f] | [install|uninstall|fix]"
+                echo   "         [--help] [--status]"
+                echo   " Options: [--yes] [--dry-run] [--preset mild|balanced|aggressive]"
+                printf "\n" && exit 1
             ;;
         esac
         shift
     done
+
+    if [ "$func" = ':' ]; then
+        printf '\n[ERROR] No action specified\n' >&2
+        usage >&2
+        exit 1
+    fi
+
+    LOG_FILE="${LOG_FILE:-/data/local/tmp/aptweak.log}"
+    if ! { true >> "$LOG_FILE"; } 2>/dev/null; then
+        LOG_FILE="${TMPDIR:-/tmp}/aptweak.log"
+        { true >> "$LOG_FILE"; } 2>/dev/null || LOG_FILE=
+    fi
+    if [ ! -w "${ERR_FILE%/*}" ]; then
+        if [ -w "${TMPDIR:-/tmp}" ]; then
+            ERR_FILE="${TMPDIR:-/tmp}/aptweak.err"
+        else
+            ERR_FILE="/tmp/aptweak.err"
+        fi
+    fi
 
     # Print the system information of current device
     print_sysinfo

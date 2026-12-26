@@ -61,10 +61,10 @@ Options:
 | `-f` \| `--fix` \| `fix` | Perform fix for incompatible tweaks. If still can't resolve the problem, please uninstall using `-u` command. |
 | `-u` \| `--uninstall` \| `uninstall` | Uninstall and remove this module tweaks from system (please reboot the device when done). |
 | `-h` \| `--help` | Show usage and the list of options. |
-| `--yes` | Skip confirmation prompts. Needed for the destructive kill-all step in non-interactive shells. |
+| `--yes` | Skip confirmation prompts. Needed for the destructive steps (`am kill-all`, `dumpsys deviceidle force-idle`) in non-interactive shells. |
 | `--dry-run` | Print every command that would run without executing it. |
 | `--status` | Show current vs expected values for the managed properties and settings. |
-| `--preset mild\|balanced\|aggressive` | Select tweak profile. `mild`: properties and settings only. `balanced` (default): also thermal/power services and the confirm-gated kill-all. `aggressive`: same as balanced, skips the kill-all confirmation. |
+| `--preset mild\|balanced\|aggressive` | Select tweak profile. `mild`: properties and settings only. `balanced` (default): also thermal/power services and the confirm-gated destructive steps. `aggressive`: same as balanced, skips that confirmation. |
 
 > [!IMPORTANT]  
 > After installing this module, **do not reboot your device!** Some configuration might be changed to their default value after reboot, but some of them might not. This can cause to unexpected system behavior for some devices (but as far from my experience, it totally fine and just make sure you reinstall it if the reboot was undesired action).
@@ -91,7 +91,7 @@ adb shell sh /data/local/tmp/core --uninstall
 
 ### How to check if this module is compatible with my device?
 
-The script logs every device command it runs and every failure to `/data/local/tmp/aptweak.log` (falls back to `$TMPDIR/aptweak.log` if that path is not writable). On the terminal you also see `[CMD]`, `[FAIL]`, and `[SKIP]` lines:
+The script logs every `[CMD]` and `[FAIL]` line to `/data/local/tmp/aptweak.log` (falls back to `${TMPDIR:-/tmp}/aptweak.log` if that path is not writable). `--help` and `--status` create no log file. On the terminal you also see `[CMD]`, `[FAIL]`, and `[SKIP]` lines:
 
 - `[FAIL] <command>: <stderr>` — the tweak was rejected (for example, a property is read-only on your build).
 - `[SKIP] <feature>` — a feature is not available on your Android version or device manufacturer.
