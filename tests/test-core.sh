@@ -70,3 +70,17 @@ dupes=$(grep -o 'setprop [A-Za-z_.]*' "$STUB_LOG" | sort | uniq -d)
 grep -q 'setprop debug.hwui.fps_divisor 2' "$STUB_LOG" || fail "fps_divisor not 2"
 
 echo "PASS: task 4"
+
+# snapshot written at install; restore applied at uninstall
+export BACKUP_FILE="$T/backup.txt"
+printf '#!/bin/sh\nif [ "$1" = get ]; then echo old_value; else echo "settings $*" >> "$STUB_LOG"; exit 0; fi\n' > "$T/settings"
+chmod +x "$T/settings"
+sh "$ROOT/core" --install --yes > "$T/out" 2>&1 || fail "install exited $?"
+[ -s "$BACKUP_FILE" ] || fail "no backup file written"
+grep -q 'peak_refresh_rate' "$BACKUP_FILE" || fail "backup missing key"
+: > "$STUB_LOG"
+sh "$ROOT/core" --uninstall --yes > "$T/out" 2>&1 || fail "uninstall exited $?"
+grep -q 'thermalservice reset' "$STUB_LOG" || fail "no thermal reset"
+grep -q 'settings put system peak_refresh_rate old_value' "$STUB_LOG" || fail "no restore"
+
+echo "PASS: task 5"

@@ -42,6 +42,60 @@ confirm() {
     case "$ans" in [yY]*) return 0 ;; *) return 1 ;; esac
 }
 
+BACKUP_FILE="${BACKUP_FILE:-/data/local/tmp/aptweak-backup.txt}"
+PROPS="debug.hwui.renderer debug.renderengine.backend renderthread.skia.reduceopstasksplitting
+debug.egl.hw debug.egl.force_msaa debug.egl.swapinterval debug.cpurend.vsync
+debug.hwui.fps_divisor debug.hwui.use_hint_manager debug.hwui.skip_empty_damage
+debug.hwui.use_partial_updates debug.hwui.filter_test_overhead
+debug.sf.hw debug.sf.disable_backpressure debug.sf.latch_unsignaled debug.sf.enable_hwc_vds
+debug.composition.type debug.hwc.force_gpu_vsync debug.hwui.force_gpu_for_2d
+debug.gralloc.gfx_ubwc_disable debug.gralloc.enable_fb_ubwc
+debug.sf.early_phase_offset_ns debug.sf.early_app_phase_offset_ns
+debug.sf.early_gl_phase_offset_ns debug.sf.early_gl_app_phase_offset_ns
+debug.sf.high_fps_early_phase_offset_ns debug.sf.high_fps_late_sf_phase_offset_ns
+debug.sf.high_fps_early_gl_phase_offset_ns debug.sf.high_fps_late_app_phase_offset_ns
+debug.sf.phase_offset_threshold_for_next_vsync_ns
+debug.sf.early.app.duration debug.sf.early.sf.duration
+debug.sf.earlyGl.app.duration debug.sf.earlyGl.sf.duration debug.sf.hwc.min.duration
+debug.sf.late.app.duration debug.sf.late.sf.duration debug.refresh_rate.min_fps"
+SETTINGS="system:thermal_limit_refresh_rate system:peak_refresh_rate
+system:min_refresh_rate system:user_refresh_rate system:performance_mode_enable
+system:rakuten_denwa global:cached_apps_freezer global:adaptive_battery_management_enabled
+global:sem_enhanced_cpu_responsiveness global:restricted_device_performance
+global:enhanced_processing secure:refresh_rate_mode"
+
+snapshot() {
+    if ! { true > "$BACKUP_FILE"; } 2>/dev/null; then
+        printf '[WARN] cannot write %s; skipping snapshot\n' "$BACKUP_FILE"
+        return 0
+    fi
+    for p in $PROPS; do
+        printf 'prop|%s|%s\n' "$p" "$(getprop "$p")"
+    done >> "$BACKUP_FILE"
+    for sk in $SETTINGS; do
+        printf 'setting|%s|%s\n' "$sk" "$(settings get "${sk%%:*}" "${sk#*:}")"
+    done >> "$BACKUP_FILE"
+}
+
+restore() {
+    [ -s "$BACKUP_FILE" ] || return 1
+    while IFS='|' read -r kind name val; do
+        case "$kind" in
+            prop)
+                [ -n "$val" ] && run setprop "$name" "$val"
+                ;;
+            setting)
+                if [ -z "$val" ] || [ "$val" = null ]; then
+                    run settings delete "${name%%:*}" "${name#*:}"
+                else
+                    run settings put "${name%%:*}" "${name#*:}" "$val"
+                fi
+                ;;
+        esac
+    done < "$BACKUP_FILE"
+    return 0
+}
+
 function print_sysinfo() {
     printf "\n||| ====== [ SYSTEM INFORMATION ] ====== |||\n"
     sleep 0.5
@@ -68,6 +122,7 @@ function print_sysinfo() {
 }
 
 function install() {
+    snapshot
     __info__ "Setting up smooth graphic renderer ..." && sleep 1
     # Set the renderer to 'skiagl' for better and smooth performance
     run setprop   debug.hwui.renderer                       skiagl
@@ -173,20 +228,22 @@ function install() {
 
 function uninstall() {
     __info__ "Uninstalling existing configuration ..." && sleep 2
-    run settings  delete  system  peak_refresh_rate
-    run settings  delete  system  min_refresh_rate
-    run settings  delete  system  user_refresh_rate
+    if ! restore; then
+        run settings  delete  system  peak_refresh_rate
+        run settings  delete  system  min_refresh_rate
+        run settings  delete  system  user_refresh_rate
 
-    run settings  put     system  rakuten_denwa                         true
-    run settings  put     global  cached_apps_freezer                   false
-    run settings  put     global  adaptive_battery_management_enabled   true
-    run settings  put     global  sem_enhanced_cpu_responsiveness       false
-    run settings  put     global  restricted_device_performance         1,1
-    run settings  put     system  performance_mode_enable               false
-    run settings  put     global  enhanced_processing                   1
-    run settings  put     secure  refresh_rate_mode                     1
+        run settings  put     system  rakuten_denwa                         true
+        run settings  put     global  cached_apps_freezer                   false
+        run settings  put     global  adaptive_battery_management_enabled   true
+        run settings  put     global  sem_enhanced_cpu_responsiveness       false
+        run settings  put     global  restricted_device_performance         1,1
+        run settings  put     system  performance_mode_enable               false
+        run settings  put     global  enhanced_processing                   1
+        run settings  put     secure  refresh_rate_mode                     1
+    fi
 
-    run cmd       thermalservice  override-status                       1
+    run cmd       thermalservice  reset
     run cmd       power           set-fixed-performance-mode-enabled    false
 
     printf '\n'
