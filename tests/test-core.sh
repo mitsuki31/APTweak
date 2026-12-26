@@ -111,3 +111,16 @@ sh "$ROOT/core" --install --yes > "$T/out" 2>&1 || fail "install exited $?"
 grep -q 'sem_enhanced_cpu_responsiveness' "$STUB_LOG" || fail "Samsung key skipped"
 
 echo "PASS: task 7"
+
+# dry-run: tweak commands printed, none executed
+: > "$STUB_LOG"
+sh "$ROOT/core" --install --yes --dry-run > "$T/out" 2>&1 || fail "dry-run exited $?"
+grep -Eq '^(setprop|settings|cmd|am|dumpsys) ' "$STUB_LOG" && fail "dry-run executed commands"
+grep -q '\[CMD\] setprop debug.hwui.renderer skiagl' "$T/out" || fail "no printed commands"
+
+# status: table with current/expected
+sh "$ROOT/core" --status > "$T/out" 2>&1 || fail "--status exited $?"
+grep -q 'debug.hwui.renderer' "$T/out" || fail "status missing property"
+grep -q 'peak_refresh_rate' "$T/out" || fail "status missing setting"
+
+echo "PASS: task 8"

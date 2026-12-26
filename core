@@ -25,11 +25,20 @@ function __info__() { printf "[INFO] $@\n" ; }
 
 FAILURES=0
 ASSUME_YES=0
+DRY_RUN=0
 ERR_FILE="${ERR_FILE:-${TMPDIR:-/data/local/tmp}/aptweak.err}"
+LOG_FILE="${LOG_FILE:-}"
+log() {
+    [ -n "$LOG_FILE" ] && printf "$@" >> "$LOG_FILE" 2>/dev/null
+    return 0
+}
 run() {
     printf '[CMD] %s\n' "$*"
+    log '[CMD] %s\n' "$*"
+    [ "$DRY_RUN" = 1 ] && return 0
     if ! "$@" 2>"$ERR_FILE"; then
         printf '[FAIL] %s: %s\n' "$*" "$(cat "$ERR_FILE")"
+        log '[FAIL] %s: %s\n' "$*" "$(cat "$ERR_FILE")"
         FAILURES=$((FAILURES + 1))
     fi
     rm -f "$ERR_FILE"
@@ -127,7 +136,7 @@ function print_sysinfo() {
 }
 
 function install() {
-    snapshot
+    [ "$DRY_RUN" = 1 ] || snapshot
     __info__ "Setting up smooth graphic renderer ..." && sleep 1
     # Set the renderer to 'skiagl' for better and smooth performance
     run setprop   debug.hwui.renderer                       skiagl
@@ -291,6 +300,72 @@ function fix() {
     __info__ "If the issues still persist, uninstall is the best way\n"
 }
 
+STATUS_TABLE="prop|debug.hwui.renderer|skiagl
+prop|debug.renderengine.backend|skiaglthreaded
+prop|renderthread.skia.reduceopstasksplitting|true
+prop|debug.egl.hw|true
+prop|debug.egl.force_msaa|true
+prop|debug.egl.swapinterval|1
+prop|debug.cpurend.vsync|true
+prop|debug.hwui.fps_divisor|2
+prop|debug.hwui.use_hint_manager|true
+prop|debug.hwui.skip_empty_damage|true
+prop|debug.hwui.use_partial_updates|true
+prop|debug.hwui.filter_test_overhead|true
+prop|debug.sf.hw|true
+prop|debug.sf.disable_backpressure|true
+prop|debug.sf.latch_unsignaled|1
+prop|debug.sf.enable_hwc_vds|true
+prop|debug.composition.type|gpu
+prop|debug.hwc.force_gpu_vsync|true
+prop|debug.hwui.force_gpu_for_2d|true
+prop|debug.gralloc.gfx_ubwc_disable|false
+prop|debug.gralloc.enable_fb_ubwc|true
+prop|debug.sf.early_phase_offset_ns|500000
+prop|debug.sf.early_app_phase_offset_ns|500000
+prop|debug.sf.early_gl_phase_offset_ns|3000000
+prop|debug.sf.early_gl_app_phase_offset_ns|15000000
+prop|debug.sf.high_fps_early_phase_offset_ns|6100000
+prop|debug.sf.high_fps_late_sf_phase_offset_ns|8000000
+prop|debug.sf.high_fps_early_gl_phase_offset_ns|9000000
+prop|debug.sf.high_fps_late_app_phase_offset_ns|1000000
+prop|debug.sf.phase_offset_threshold_for_next_vsync_ns|6100000
+prop|debug.sf.early.app.duration|20000000
+prop|debug.sf.early.sf.duration|27600000
+prop|debug.sf.earlyGl.app.duration|20000000
+prop|debug.sf.earlyGl.sf.duration|27600000
+prop|debug.sf.hwc.min.duration|23000000
+prop|debug.sf.late.app.duration|20000000
+prop|debug.sf.late.sf.duration|27600000
+prop|debug.refresh_rate.min_fps|60
+setting|system:peak_refresh_rate|120
+setting|system:min_refresh_rate|60
+setting|system:user_refresh_rate|120
+setting|system:performance_mode_enable|true
+setting|system:rakuten_denwa|false
+setting|global:cached_apps_freezer|true
+setting|global:adaptive_battery_management_enabled|false
+setting|global:sem_enhanced_cpu_responsiveness|true
+setting|global:restricted_device_performance|0,0
+setting|global:enhanced_processing|2
+setting|secure:refresh_rate_mode|2"
+
+status() {
+    printf '%-46s %-22s %-22s %s\n' NAME CURRENT EXPECTED MATCH
+    while IFS='|' read -r kind name expected; do
+        [ -n "$kind" ] || continue
+        if [ "$kind" = prop ]; then
+            cur="$(getprop "$name")"
+        else
+            cur="$(settings get "${name%%:*}" "${name#*:}")"
+        fi
+        if [ "$cur" = "$expected" ]; then m=yes; else m=no; fi
+        printf '%-46s %-22s %-22s %s\n' "$name" "$cur" "$expected" "$m"
+    done <<EOF
+$STATUS_TABLE
+EOF
+}
+
 usage() {
     cat <<'EOF'
 Usage: sh core <action> [options]
@@ -320,12 +395,19 @@ function main() {
     echo   " -------------------------------------"
 
     local func=':'  # Default to `:` (i.e., does nothing)
+    LOG_FILE="${LOG_FILE:-/data/local/tmp/aptweak.log}"
+    if ! { true >> "$LOG_FILE"; } 2>/dev/null; then
+        LOG_FILE="${TMPDIR:-/tmp}/aptweak.log"
+        { true >> "$LOG_FILE"; } 2>/dev/null || LOG_FILE=
+    fi
     while [ $# -gt 0 ]; do
         case "$1" in
             -i|install|--install)     func='install'        ;;
             -u|uninstall|--uninstall) func='uninstall'      ;;
             -f|fix|--fix)             func='fix'            ;;
             --yes)                    ASSUME_YES=1          ;;
+            --dry-run)                DRY_RUN=1             ;;
+            --status)                 status; exit 0        ;;
             -h|--help)                usage; exit 0         ;;
             # Exit the program if the given argument is empty or unknown
             *)
