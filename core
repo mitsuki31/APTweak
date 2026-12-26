@@ -488,4 +488,5 @@ main() {
 }
 
 main "$@"
-unset __info__ print_sysinfo install uninstall main fix
+unset FAILURES ASSUME_YES DRY_RUN PRESET ERR_FILE LOG_FILE BACKUP_FILE PROPS SETTINGS STATUS_TABLE
+unset __info__ log run confirm snapshot restore have_cmd print_sysinfo install_props install_settings install_services install_destructive install uninstall fix status usage main
