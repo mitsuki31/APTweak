@@ -19,7 +19,7 @@
 # Developed by Ryuu Mitsuki (@mitsuki31)
 # GitHub: <https://github.com/mitsuki31>
 #
-# Copyright (c) 2024 Ryuu Mitsuki. All rights reserved.
+# Copyright (c) 2024-2026 Ryuu Mitsuki. All rights reserved.
 
 __info__() { printf '[INFO] %b\n' "$*" ; }
 
@@ -402,32 +402,34 @@ EOF
 }
 
 usage() {
-    cat <<'EOF'
-Usage: sh core <action> [options]
+    cat <<'[USAGE]'
+ Usage: sh core <action> [options]
 
-Actions:
-  -i, --install, install        Apply performance tweaks
-  -u, --uninstall, uninstall    Restore original values
-  -f, --fix, fix                Revert individual tweaks
-  --status                      Show current tweak state
-  -h, --help                    Show this help
+ Actions:
+   -i, --install, install        Apply performance tweaks
+   -u, --uninstall, uninstall    Restore original values
+   -f, --fix, fix                Revert individual tweaks
+   --status                      Show current tweak state
+   -h, --help                    Show this help
 
-Options:
-  --yes                         Skip confirmation prompts
-  --dry-run                     Print commands without executing them
-  --preset mild|balanced|aggressive
-                                Tweak profile (default: balanced)
-EOF
+ Options:
+   --yes                         Skip confirmation prompts
+   --dry-run                     Print commands without executing them
+   --preset mild|balanced|aggressive
+                                 Tweak profile (default: balanced)
+[USAGE]
 }
 
 main() {
-    printf '\n'
-    echo   "  >_ APTweak Module v0.1.0"
-    echo   " -------------------------------------"
-    echo   "  [Version] : 0.1.0 Stable"
-    echo   "  [Author]  : Ryuu Mitsuki (@mitsuki31)"
-    echo   "  [GitHub]  : github.com/mitsuki31"
-    echo   " -------------------------------------"
+    cat <<'[BANNER]'
+
+ >_ APTweak Module v0.1.0
+ ---------------------------------------
+  [Version] : 0.1.0 Stable
+  [Author]  : Ryuu Mitsuki (@mitsuki31)
+  [GitHub]  : github.com/mitsuki31
+ ---------------------------------------
+[BANNER]
 
     local func=':'  # Default to `:` (i.e., does nothing)
     while [ $# -gt 0 ]; do
@@ -449,12 +451,15 @@ main() {
             -h|--help)                usage; exit 0         ;;
             # Exit the program if the given argument is empty or unknown
             *)
-                printf "\n[ERROR] Unknown argument: '$1'\n"
-                echo   " Expected arguments:"
-                echo   "         [-i|-u|-f] | [install|uninstall|fix]"
-                echo   "         [--help] [--status]"
-                echo   " Options: [--yes] [--dry-run] [--preset mild|balanced|aggressive]"
-                printf "\n" && exit 1
+                printf "\n[ERROR] Unknown argument: '%s'\n" "$1"
+                cat <<'[EOF]'
+ Expected arguments:
+         [-i|-u|-f] | [install|uninstall|fix]
+         [--help] [--status]
+ Options: [--yes] [--dry-run] [--preset mild|balanced|aggressive]
+
+[EOF]
+                exit 1
             ;;
         esac
         shift
