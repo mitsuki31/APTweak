@@ -27,12 +27,14 @@ If you're familiar with apps like Brevent and Bugjaeger, you can install this mo
 - Alternative method, [download the repository directly](https://github.com/mitsuki31/APTweak/archive/refs/heads/master.zip) (don't forget to extract it).
 
 - Install the module using ADB Shell
+
   ```bash
-  adb shell sh path/to/APTweak/core --install
+  adb push core /data/local/tmp/
+  adb shell sh /data/local/tmp/core --install
   ```
 
 > [!NOTE]  
-> If you're using application similar to Brevent that ADB-based, the command should be like this:
+> If you're using an ADB-based app similar to Brevent, run it on-device (Termux/Brevent):
 > ```bash
 > sh path/to/APTweak/core --install
 > ```
@@ -44,6 +46,13 @@ Expected arguments:
     [-i|-u|-f]
     [--install|--uninstall|--fix]
     [install|uninstall|fix]
+    [-h|--help]
+
+Options:
+    [--yes]
+    [--dry-run]
+    [--status]
+    [--preset mild|balanced|aggressive]
 ```
 
 | Command | Description |
@@ -51,6 +60,11 @@ Expected arguments:
 | `-i` \| `--install` \| `install` | Use and install this module to system (modifying system properties and settings). |
 | `-f` \| `--fix` \| `fix` | Perform fix for incompatible tweaks. If still can't resolve the problem, please uninstall using `-u` command. |
 | `-u` \| `--uninstall` \| `uninstall` | Uninstall and remove this module tweaks from system (please reboot the device when done). |
+| `-h` \| `--help` | Show usage and the list of options. |
+| `--yes` | Skip confirmation prompts. Needed for the destructive steps (`am kill-all`, `dumpsys deviceidle force-idle`) in non-interactive shells. |
+| `--dry-run` | Print every command that would run without executing it. |
+| `--status` | Show current vs expected values for the managed properties and settings. |
+| `--preset mild\|balanced\|aggressive` | Select tweak profile. `mild`: properties and settings only. `balanced` (default): also thermal/power services and the confirm-gated destructive steps. `aggressive`: same as balanced, skips that confirmation. |
 
 > [!IMPORTANT]  
 > After installing this module, **do not reboot your device!** Some configuration might be changed to their default value after reboot, but some of them might not. This can cause to unexpected system behavior for some devices (but as far from my experience, it totally fine and just make sure you reinstall it if the reboot was undesired action).
@@ -64,7 +78,7 @@ Expected arguments:
 If you're having lag issue after installation, try to fix by using `--fix` command:
 
 ```bash
-adb shell sh path/to/APTweak/core --fix
+adb shell sh /data/local/tmp/core --fix
 ```
 
 And if the issue still persist, consider to uninstall this module and reboot your device. It might be your device incompatible with the module.
@@ -72,16 +86,17 @@ And if the issue still persist, consider to uninstall this module and reboot you
 To uninstall this module, you can do this by using `--uninstall` command:
 
 ```bash
-adb shell sh path/to/APTweak/core --uninstall
+adb shell sh /data/local/tmp/core --uninstall
 ```
 
-### How to check if this module not compatible with my device?
+### How to check if this module is compatible with my device?
 
-I'm unsure to answer this. In every Android system -- which is also Linux-based system -- has their own readable logging system, but some devices may restrict (or the worst case, locked by the manufacture) even for read-only operation (or we can say, requires **root** permission).
+The script logs every `[CMD]` and `[FAIL]` line to `/data/local/tmp/aptweak.log` (falls back to `${TMPDIR:-/tmp}/aptweak.log` if that path is not writable). `--help` and `--status` create no log file. On the terminal you also see `[CMD]`, `[FAIL]`, and `[SKIP]` lines:
 
-To check your device compatibility can be check within the system log after installing the module, if the log giving some errors (along with the tweak command and the reason) it might be your device is incompatible with "that" tweak.
+- `[FAIL] <command>: <stderr>` — the tweak was rejected (for example, a property is read-only on your build).
+- `[SKIP] <feature>` — a feature is not available on your Android version or device manufacturer.
 
-You can search in communities on how to get the system log from your device. But I'm not telling you to root your device.
+If any `[FAIL]` line appears, that tweak is not compatible with your device; use `--fix` or `--uninstall` to revert.
 
 ## License
 
